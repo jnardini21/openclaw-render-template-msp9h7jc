@@ -1,14 +1,25 @@
 FROM node:22.22.3-slim
 
-RUN apt-get update && apt-get install -y git curl procps python3 make g++ cron tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y git curl unzip procps python3 make g++ cron tini && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY package.json ./
 RUN npm install --omit=dev --prefer-online && npm cache clean --force
 
+# gbrain's bin is a `#!/usr/bin/env bun` TypeScript entrypoint and its package.json
+# declares engines.bun >=1.3.10, so Node cannot execute it. Bun is a runtime
+# dependency here, not just a build tool.
+ENV BUN_INSTALL=/usr/local/bun
+RUN curl -fsSL https://bun.sh/install | bash
+ENV PATH="$BUN_INSTALL/bin:$PATH"
+RUN bun install -g github:garrytan/gbrain && gbrain --version
+
 ENV PATH="/app/node_modules/.bin:$PATH"
 ENV ALPHACLAW_ROOT_DIR=/data
+# configDir() resolves to $GBRAIN_HOME/.gbrain, so this keeps gbrain's config and
+# state on the mounted disk instead of a container-local home that resets on deploy.
+ENV GBRAIN_HOME=/data
 
 RUN mkdir -p /data
 
